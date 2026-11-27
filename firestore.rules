@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isMobilityOrBedCategory(cat) {
+      return cat in ['CADEIRA_RODAS', 'CADEIRA_HIGIENICA', 'MULETAS', 'ANDADOR', 'CAMA_HOSPITALAR'];
+    }
+
+    function isValidCategory(cat) {
+      return isMobilityOrBedCategory(cat) ||
+             cat in ['PROTESE_PERNA', 'FRALDAS_GERIATRICAS', 'MEDICACOES'];
+    }
+
+    function isValidStatus(status) {
+      return status in ['EM_ANALISE', 'APROVADO', 'ENTREGUE', 'CANCELADO'];
+    }
+
+    function hasCategoryRequiredFields(data) {
+      return (
+        (isMobilityOrBedCategory(data.categoria) &&
+          ('enderecoCompleto' in data) && data.enderecoCompleto is string && data.enderecoCompleto.size() >= 5 && data.enderecoCompleto.size() <= 300 &&
+          ('telefone' in data) && data.telefone is string && data.telefone.size() >= 8 && data.telefone.size() <= 40 &&
+          ('pesoKg' in data) && data.pesoKg is number && data.pesoKg > 0 && data.pesoKg <= 400 &&
+          ('fotoDocumentoBase64' in data) && data.fotoDocumentoBase64 is string && data.fotoDocumentoBase64.size() >= 20 && data.fotoDocumentoBase64.size() <= 400000) ||
+        (data.categoria == 'PROTESE_PERNA' &&
+          ('telefone' in data) && data.telefone is string && data.telefone.size() >= 8 && data.telefone.size() <= 40 &&
+          ('tempoAmputacao' in data) && data.tempoAmputacao is string && data.tempoAmputacao.size() >= 2 && data.tempoAmputacao.size() <= 120) ||
+        (data.categoria == 'FRALDAS_GERIATRICAS' &&
+          ('enderecoCompleto' in data) && data.enderecoCompleto is string && data.enderecoCompleto.size() >= 5 && data.enderecoCompleto.size() <= 300 &&
+          ('telefone' in data) && data.telefone is string && data.telefone.size() >= 8 && data.telefone.size() <= 40 &&
+          ('tamanhoFralda' in data) && data.tamanhoFralda in ['P', 'M', 'G', 'XG', 'XXG']) ||
+        (data.categoria == 'MEDICACOES' &&
+          ('enderecoCompleto' in data) && data.enderecoCompleto is string && data.enderecoCompleto.size() >= 5 && data.enderecoCompleto.size() <= 300 &&
+          ('fotoDocumentoBase64' in data) && data.fotoDocumentoBase64 is string && data.fotoDocumentoBase64.size() >= 20 && data.fotoDocumentoBase64.size() <= 400000)
+      );
+    }
+
+    function isValidPedido(data) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             data.protocolo is string && data.protocolo.size() >= 4 && data.protocolo.size() <= 32 &&
+             data.categoria is string && isValidCategory(data.categoria) &&
+             data.nomeCompleto is string && data.nomeCompleto.size() >= 3 && data.nomeCompleto.size() <= 120 &&
+             data.status is string && isValidStatus(data.status) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time &&
+             (!('enderecoCompleto' in data) || (data.enderecoCompleto is string && data.enderecoCompleto.size() <= 300)) &&
+             (!('telefone' in data) || (data.telefone is string && data.telefone.size() <= 40)) &&
+             (!('pesoKg' in data) || (data.pesoKg is number && data.pesoKg > 0 && data.pesoKg <= 400)) &&
+             (!('tempoAmputacao' in data) || (data.tempoAmputacao is string && data.tempoAmputacao.size() <= 120)) &&
+             (!('detalheProtese' in data) || (data.detalheProtese is string && data.detalheProtese.size() <= 200)) &&
+             (!('tamanhoFralda' in data) || (data.tamanhoFralda in ['P', 'M', 'G', 'XG', 'XXG'])) &&
+             (!('nomeMedicacao' in data) || (data.nomeMedicacao is string && data.nomeMedicacao.size() <= 200)) &&
+             (!('fotoDocumentoBase64' in data) || (data.fotoDocumentoBase64 is string && data.fotoDocumentoBase64.size() <= 400000)) &&
+             (!('fotoDocumentoLabel' in data) || (data.fotoDocumentoLabel is string && data.fotoDocumentoLabel.size() <= 80)) &&
+             (!('observacoes' in data) || (data.observacoes is string && data.observacoes.size() <= 500)) &&
+             hasCategoryRequiredFields(data);
+    }
+
+    match /users/{userId}/pedidos/{pedidoId} {
+      allow get: if isOwner(userId) && isValidId(pedidoId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(pedidoId) &&
+                       incoming().userId == userId &&
+                       incoming().status == 'EM_ANALISE' &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'protocolo',
+                         'categoria',
+                         'nomeCompleto',
+                         'status',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'protocolo',
+                         'categoria',
+                         'nomeCompleto',
+                         'status',
+                         'enderecoCompleto',
+                         'telefone',
+                         'pesoKg',
+                         'tempoAmputacao',
+                         'detalheProtese',
+                         'tamanhoFralda',
+                         'nomeMedicacao',
+                         'fotoDocumentoBase64',
+                         'fotoDocumentoLabel',
+                         'observacoes',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidPedido(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(pedidoId) &&
+                       isValidPedido(incoming()) &&
+                       existing().status != 'ENTREGUE' &&
+                       existing().status != 'CANCELADO' &&
+                       incoming().userId == existing().userId &&
+                       incoming().protocolo == existing().protocolo &&
+                       incoming().categoria == existing().categoria &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           existing().status == 'EM_ANALISE' &&
+                           incoming().status == 'EM_ANALISE' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'nomeCompleto',
+                             'enderecoCompleto',
+                             'telefone',
+                             'pesoKg',
+                             'tempoAmputacao',
+                             'detalheProtese',
+                             'tamanhoFralda',
+                             'nomeMedicacao',
+                             'fotoDocumentoBase64',
+                             'fotoDocumentoLabel',
+                             'observacoes',
+                             'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           incoming().status == 'CANCELADO' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status',
+                             'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(pedidoId);
+    }
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "PedidoAjuda": {
+      "title": "PedidoAjuda",
+      "description": "Solicitação de auxílio assistencial da ONG Projeto Amor no Coração (mobilidade, leito, prótese sob medida, fraldas geriátricas ou medicações).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID do usuário autenticado via Google Sign-In."
+        },
+        "protocolo": {
+          "type": "string",
+          "description": "Código de protocolo legível do pedido (ex: AMC-2026-1234)."
+        },
+        "categoria": {
+          "type": "string",
+          "enum": [
+            "CADEIRA_RODAS",
+            "CADEIRA_HIGIENICA",
+            "MULETAS",
+            "ANDADOR",
+            "CAMA_HOSPITALAR",
+            "PROTESE_PERNA",
+            "FRALDAS_GERIATRICAS",
+            "MEDICACOES"
+          ],
+          "description": "Categoria do auxílio solicitado."
+        },
+        "nomeCompleto": {
+          "type": "string",
+          "description": "Nome completo do beneficiário."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "EM_ANALISE",
+            "APROVADO",
+            "ENTREGUE",
+            "CANCELADO"
+          ],
+          "description": "Status atual da solicitação."
+        },
+        "enderecoCompleto": {
+          "type": "string",
+          "description": "Endereço completo para triagem e entrega (obrigatório para mobilidade/leito, fraldas e medicações)."
+        },
+        "telefone": {
+          "type": "string",
+          "description": "Telefone ou WhatsApp de contato."
+        },
+        "pesoKg": {
+          "type": "number",
+          "description": "Peso do beneficiário em kg (obrigatório para cadeira de rodas, higiênica, muletas, andador e cama hospitalar)."
+        },
+        "tempoAmputacao": {
+          "type": "string",
+          "description": "Tempo de amputação (obrigatório para prótese de perna sob medida)."
+        },
+        "detalheProtese": {
+          "type": "string",
+          "description": "Detalhes opcionais de medida ou nível da amputação para prótese de perna."
+        },
+        "tamanhoFralda": {
+          "type": "string",
+          "enum": [
+            "P",
+            "M",
+            "G",
+            "XG",
+            "XXG"
+          ],
+          "description": "Tamanho da fralda geriátrica (obrigatório para fraldas)."
+        },
+        "nomeMedicacao": {
+          "type": "string",
+          "description": "Nome da medicação ou resumo opcional da receita."
+        },
+        "fotoDocumentoBase64": {
+          "type": "string",
+          "description": "Imagem comprimida em Base64 do RG (frente) ou da receita médica atualizada."
+        },
+        "fotoDocumentoLabel": {
+          "type": "string",
+          "description": "Rótulo descritivo do documento anexado (ex: RG Frente ou Receita Médica)."
+        },
+        "observacoes": {
+          "type": "string",
+          "description": "Observações complementares do solicitante."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de criação preenchido via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp da última atualização preenchido via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "protocolo",
+        "categoria",
+        "nomeCompleto",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/pedidos/{pedidoId}": {
+      "schema": {
+        "$ref": "#/entities/PedidoAjuda"
+      },
+      "description": "Pedidos de ajuda vinculados de forma isolada a cada usuário autenticado."
+    }
+  }
+}

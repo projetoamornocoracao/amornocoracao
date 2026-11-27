@@ -1,0 +1,6 @@
+{
+  "name": "Amor no Coração",
+  "description": "Aplicativo oficial da ONG Projeto Amor no Coração para solicitação de equipamentos de mobilidade, próteses sob medida, camas hospitalares, fraldas geriátricas e medicações.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
